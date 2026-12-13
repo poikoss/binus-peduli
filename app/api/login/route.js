@@ -13,7 +13,7 @@ export async function POST(request) {
     }
 
     const [rows] = await pool.execute(
-      'SELECT nim, nama, email, password FROM mahasiswa WHERE nim = ? OR email = ? LIMIT 1',
+      'SELECT nim, nama, email, password FROM psikolog.mahasiswa WHERE nim = ? OR email = ? LIMIT 1',
       [identifier.trim(), identifier.trim().toLowerCase()]
     );
 

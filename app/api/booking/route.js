@@ -11,7 +11,7 @@ export async function POST(request) {
 
     // Cek slot masih tersedia
     const [[slot]] = await pool.execute(
-      'SELECT penuh FROM jadwal_slot WHERE id = ?', [slot_id]
+      'SELECT penuh FROM psikolog.jadwal_slot WHERE id = ?', [slot_id]
     );
     if (!slot || slot.penuh) {
       return NextResponse.json({ success: false, message: 'Slot sudah penuh atau tidak tersedia.' }, { status: 409 });
@@ -23,12 +23,12 @@ export async function POST(request) {
 
       // Insert booking
       await conn.execute(
-        'INSERT INTO booking (nim, psikolog_id, slot_id, metode, status) VALUES (?,?,?,?,?)',
+        'INSERT INTO psikolog.booking (nim, psikolog_id, slot_id, metode, status) VALUES (?,?,?,?,?)',
         [nim, psikolog_id, slot_id, metode, 'konfirmasi']
       );
 
       // Tandai slot jadi penuh
-      await conn.execute('UPDATE jadwal_slot SET penuh = 1 WHERE id = ?', [slot_id]);
+      await conn.execute('UPDATE psikolog.jadwal_slot SET penuh = true WHERE id = ?', [slot_id]);
 
       await conn.commit();
       return NextResponse.json({ success: true, message: 'Booking berhasil dikonfirmasi.' });
@@ -55,9 +55,9 @@ export async function GET(request) {
       `SELECT b.id, b.metode, b.status, b.created_at,
               p.nama as psikolog_nama, p.spesialis,
               j.hari, j.tanggal, j.jam
-       FROM booking b
-       JOIN psikolog p    ON b.psikolog_id = p.id
-       JOIN jadwal_slot j ON b.slot_id = j.id
+       FROM psikolog.booking b
+       JOIN psikolog.psikolog p    ON b.psikolog_id = p.id
+       JOIN psikolog.jadwal_slot j ON b.slot_id = j.id
        WHERE b.nim = ? ORDER BY b.created_at DESC`,
       [nim]
     );

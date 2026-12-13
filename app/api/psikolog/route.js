@@ -3,9 +3,9 @@ import pool from '@/lib/db';
 
 export async function GET() {
   try {
-    const [psikolog] = await pool.execute('SELECT * FROM psikolog WHERE aktif = 1 ORDER BY id ASC');
-    const [tags]     = await pool.execute('SELECT * FROM psikolog_tag');
-    const [slots]    = await pool.execute('SELECT * FROM jadwal_slot ORDER BY id ASC');
+    const [psikolog] = await pool.execute('SELECT * FROM psikolog.psikolog WHERE aktif = true ORDER BY id ASC');
+    const [tags]     = await pool.execute('SELECT * FROM psikolog.psikolog_tag');
+    const [slots]    = await pool.execute('SELECT * FROM psikolog.jadwal_slot ORDER BY id ASC');
 
     const result = psikolog.map(p => {
       const pSlots     = slots.filter(s => s.psikolog_id === p.id);

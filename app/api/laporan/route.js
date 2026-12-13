@@ -17,7 +17,7 @@ export async function POST(request) {
     // Validate booking ownership if booking_id provided
     if (booking_id) {
       const [[booking]] = await pool.execute(
-        'SELECT id FROM booking WHERE id = ? AND nim = ?',
+        'SELECT id FROM psikolog.booking WHERE id = ? AND nim = ?',
         [booking_id, nim]
       );
       if (!booking) {
@@ -27,14 +27,14 @@ export async function POST(request) {
 
     // Check if user has at least one booking (optional validation)
     const [[{ jumlahBooking }]] = await pool.execute(
-      "SELECT COUNT(*) as jumlahBooking FROM booking WHERE nim = ?",
+      'SELECT COUNT(*) as "jumlahBooking" FROM psikolog.booking WHERE nim = ?',
       [nim]
     );
 
     // Generate ticket ID: BPD-YYYY-XXXX (4 digit, unique)
     const year = new Date().getFullYear();
     const [[{ total }]] = await pool.execute(
-      'SELECT COUNT(*) as total FROM laporan WHERE ticket_id LIKE ?',
+      'SELECT COUNT(*) as total FROM psikolog.laporan WHERE ticket_id LIKE ?',
       [`BPD-${year}-%`]
     );
     const ticketId = `BPD-${year}-${String(total + 1).padStart(4, '0')}`;
@@ -47,24 +47,24 @@ export async function POST(request) {
 
       // Insert laporan with all required fields
       const [result] = await conn.execute(
-        'INSERT INTO laporan (ticket_id, nim, judul, kategori, kronologi, status, booking_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO psikolog.laporan (ticket_id, nim, judul, kategori, kronologi, status, booking_id) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id',
         [ticketId, nim, judulLaporan, kategori, kronologiFinal, 'pending', booking_id || null]
       );
-      const laporanId = result.insertId;
+      const laporanId = result[0].id;
 
       // Insert initial timeline
       const now = new Date();
       const fmt = (d) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
       const timeline = [
-        { judul: 'Laporan diterima',         deskripsi: `${fmt(now)} — Laporan masuk ke database SASC`,          selesai: 1, aktif: 0, urutan: 1 },
-        { judul: 'Verifikasi awal',           deskripsi: 'Tim SASC akan memverifikasi kelengkapan laporan',       selesai: 0, aktif: 1, urutan: 2 },
-        { judul: 'Investigasi berjalan',      deskripsi: 'Menunggu verifikasi selesai',                           selesai: 0, aktif: 0, urutan: 3 },
-        { judul: 'Keputusan & tindak lanjut', deskripsi: 'Menunggu hasil investigasi',                            selesai: 0, aktif: 0, urutan: 4 },
-        { judul: 'Kasus selesai',             deskripsi: 'Penanganan selesai & laporan diarsipkan',               selesai: 0, aktif: 0, urutan: 5 },
+        { judul: 'Laporan diterima',         deskripsi: `${fmt(now)} — Laporan masuk ke database SASC`,          selesai: true,  aktif: false, urutan: 1 },
+        { judul: 'Verifikasi awal',           deskripsi: 'Tim SASC akan memverifikasi kelengkapan laporan',       selesai: false, aktif: true,  urutan: 2 },
+        { judul: 'Investigasi berjalan',      deskripsi: 'Menunggu verifikasi selesai',                           selesai: false, aktif: false, urutan: 3 },
+        { judul: 'Keputusan & tindak lanjut', deskripsi: 'Menunggu hasil investigasi',                            selesai: false, aktif: false, urutan: 4 },
+        { judul: 'Kasus selesai',             deskripsi: 'Penanganan selesai & laporan diarsipkan',               selesai: false, aktif: false, urutan: 5 },
       ];
       for (const t of timeline) {
         await conn.execute(
-          'INSERT INTO laporan_timeline (laporan_id, judul, deskripsi, selesai, aktif, urutan) VALUES (?,?,?,?,?,?)',
+          'INSERT INTO psikolog.laporan_timeline (laporan_id, judul, deskripsi, selesai, aktif, urutan) VALUES (?,?,?,?,?,?)',
           [laporanId, t.judul, t.deskripsi, t.selesai, t.aktif, t.urutan]
         );
       }
@@ -72,8 +72,9 @@ export async function POST(request) {
       await conn.commit();
 
       // Ambil data mahasiswa untuk notifikasi email
-      const [[mahasiswa]] = await pool.execute(
-        'SELECT nama, email FROM mahasiswa WHERE nim = ?',
+      // Pakai koneksi yang sama: pool hanya 1 koneksi, dan conn belum dilepas di sini.
+      const [[mahasiswa]] = await conn.execute(
+        'SELECT nama, email FROM psikolog.mahasiswa WHERE nim = ?',
         [nim]
       );
 
@@ -122,11 +123,11 @@ export async function GET(request) {
                 m.nama as pelapor_nama, m.email as pelapor_email,
                 b.id as booking_id, p.nama as psikolog_nama,
                 j.hari as booking_hari, j.tanggal as booking_tanggal
-         FROM laporan l
-         LEFT JOIN mahasiswa m ON l.nim = m.nim
-         LEFT JOIN booking b ON l.booking_id = b.id
-         LEFT JOIN psikolog p ON b.psikolog_id = p.id
-         LEFT JOIN jadwal_slot j ON b.slot_id = j.id
+         FROM psikolog.laporan l
+         LEFT JOIN psikolog.mahasiswa m ON l.nim = m.nim
+         LEFT JOIN psikolog.booking b ON l.booking_id = b.id
+         LEFT JOIN psikolog.psikolog p ON b.psikolog_id = p.id
+         LEFT JOIN psikolog.jadwal_slot j ON b.slot_id = j.id
          ORDER BY l.created_at DESC`
       );
       return NextResponse.json({ success: true, laporan: rows });
@@ -139,9 +140,9 @@ export async function GET(request) {
     const [rows] = await pool.execute(
       `SELECT l.ticket_id, l.judul, l.kategori, l.status, l.created_at,
               b.id as booking_id, p.nama as psikolog_nama
-       FROM laporan l
-       LEFT JOIN booking b ON l.booking_id = b.id
-       LEFT JOIN psikolog p ON b.psikolog_id = p.id
+       FROM psikolog.laporan l
+       LEFT JOIN psikolog.booking b ON l.booking_id = b.id
+       LEFT JOIN psikolog.psikolog p ON b.psikolog_id = p.id
        WHERE l.nim = ? ORDER BY l.created_at DESC`,
       [nim]
     );

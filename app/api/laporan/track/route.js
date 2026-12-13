@@ -11,8 +11,8 @@ export async function GET(request) {
       const [rows] = await pool.execute(
         `SELECT l.id, l.ticket_id, l.judul, l.kategori, l.status, l.created_at,
                 m.nama as pelapor_nama
-         FROM laporan l
-         LEFT JOIN mahasiswa m ON l.nim = m.nim
+         FROM psikolog.laporan l
+         LEFT JOIN psikolog.mahasiswa m ON l.nim = m.nim
          WHERE l.ticket_id = ?`,
         [ticket.toUpperCase()]
       );
@@ -22,7 +22,7 @@ export async function GET(request) {
       const laporan = rows[0];
 
       const [timeline] = await pool.execute(
-        'SELECT judul, deskripsi, selesai, aktif FROM laporan_timeline WHERE laporan_id = ? ORDER BY urutan ASC',
+        'SELECT judul, deskripsi, selesai, aktif FROM psikolog.laporan_timeline WHERE laporan_id = ? ORDER BY urutan ASC',
         [laporan.id]
       );
 
@@ -48,7 +48,7 @@ export async function GET(request) {
     if (nim) {
       const [rows] = await pool.execute(
         `SELECT ticket_id, judul, kategori, status, created_at
-         FROM laporan WHERE nim = ? ORDER BY created_at DESC`,
+         FROM psikolog.laporan WHERE nim = ? ORDER BY created_at DESC`,
         [nim]
       );
       return NextResponse.json({ success: true, laporan: rows });

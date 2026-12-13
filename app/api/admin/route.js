@@ -12,7 +12,7 @@ export async function GET(request) {
     }
 
     const [rows] = await pool.execute(
-      'SELECT id, username, nama FROM admin WHERE password = ? LIMIT 1',
+      'SELECT id, username, nama FROM psikolog.admin WHERE password = ? LIMIT 1',
       [admin_key]
     );
 

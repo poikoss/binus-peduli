@@ -12,11 +12,11 @@ export async function GET() {
               b.id as booking_id, b.metode as booking_metode,
               p.nama as psikolog_nama,
               j.hari as booking_hari, j.tanggal_str as booking_tanggal, j.jam as booking_jam
-       FROM laporan l
-       LEFT JOIN mahasiswa m ON l.nim = m.nim
-       LEFT JOIN booking b ON l.booking_id = b.id
-       LEFT JOIN psikolog p ON b.psikolog_id = p.id
-       LEFT JOIN jadwal_slot j ON b.slot_id = j.id
+       FROM psikolog.laporan l
+       LEFT JOIN psikolog.mahasiswa m ON l.nim = m.nim
+       LEFT JOIN psikolog.booking b ON l.booking_id = b.id
+       LEFT JOIN psikolog.psikolog p ON b.psikolog_id = p.id
+       LEFT JOIN psikolog.jadwal_slot j ON b.slot_id = j.id
        ORDER BY l.created_at DESC`
     );
     return NextResponse.json({ success: true, laporan: rows });
@@ -41,7 +41,7 @@ export async function PATCH(request) {
 
     // Get laporan id
     const [[laporan]] = await pool.execute(
-      'SELECT id FROM laporan WHERE ticket_id = ?', [ticket_id]
+      'SELECT id FROM psikolog.laporan WHERE ticket_id = ?', [ticket_id]
     );
     if (!laporan) {
       return NextResponse.json({ success: false, message: 'Laporan tidak ditemukan.' }, { status: 404 });
@@ -53,7 +53,7 @@ export async function PATCH(request) {
 
       // Update status
       await conn.execute(
-        'UPDATE laporan SET status = ?, updated_at = NOW() WHERE ticket_id = ?',
+        'UPDATE psikolog.laporan SET status = ?, updated_at = NOW() WHERE ticket_id = ?',
         [status, ticket_id]
       );
 
@@ -64,35 +64,35 @@ export async function PATCH(request) {
       if (status === 'accepted') {
         // Selesaikan step 2, aktifkan step 3
         await conn.execute(
-          'UPDATE laporan_timeline SET selesai=1, aktif=0, deskripsi=? WHERE laporan_id=? AND urutan=2',
+          'UPDATE psikolog.laporan_timeline SET selesai=true, aktif=false, deskripsi=? WHERE laporan_id=? AND urutan=2',
           [`${fmt(now)} — Tim SASC telah memverifikasi laporan`, laporan.id]
         );
         await conn.execute(
-          'UPDATE laporan_timeline SET aktif=1, deskripsi=? WHERE laporan_id=? AND urutan=3',
+          'UPDATE psikolog.laporan_timeline SET aktif=true, deskripsi=? WHERE laporan_id=? AND urutan=3',
           [`${fmt(now)} — Tim sedang melakukan penanganan kasus`, laporan.id]
         );
       } else if (status === 'completed') {
         // Mark all steps done
         await conn.execute(
-          'UPDATE laporan_timeline SET selesai=1, aktif=0 WHERE laporan_id=?',
+          'UPDATE psikolog.laporan_timeline SET selesai=true, aktif=false WHERE laporan_id=?',
           [laporan.id]
         );
         await conn.execute(
-          'UPDATE laporan_timeline SET deskripsi=? WHERE laporan_id=? AND urutan=4',
+          'UPDATE psikolog.laporan_timeline SET deskripsi=? WHERE laporan_id=? AND urutan=4',
           [`${fmt(now)} — Kasus diselesaikan${catatan ? ': ' + catatan : ''}`, laporan.id]
         );
         await conn.execute(
-          'UPDATE laporan_timeline SET deskripsi=? WHERE laporan_id=? AND urutan=5',
+          'UPDATE psikolog.laporan_timeline SET deskripsi=? WHERE laporan_id=? AND urutan=5',
           [`${fmt(now)} — Penanganan selesai & laporan diarsipkan`, laporan.id]
         );
       } else if (status === 'rejected') {
         // Mark step 2 done with rejection note, deactivate rest
         await conn.execute(
-          'UPDATE laporan_timeline SET selesai=1, aktif=0, deskripsi=? WHERE laporan_id=? AND urutan=2',
+          'UPDATE psikolog.laporan_timeline SET selesai=true, aktif=false, deskripsi=? WHERE laporan_id=? AND urutan=2',
           [`${fmt(now)} — Laporan tidak dapat diproses${catatan ? ': ' + catatan : ''}`, laporan.id]
         );
         await conn.execute(
-          'UPDATE laporan_timeline SET aktif=0, deskripsi=? WHERE laporan_id=? AND urutan=3',
+          'UPDATE psikolog.laporan_timeline SET aktif=false, deskripsi=? WHERE laporan_id=? AND urutan=3',
           ['Laporan ditolak', laporan.id]
         );
       }

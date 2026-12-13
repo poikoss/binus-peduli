@@ -9,16 +9,16 @@ export async function GET(request) {
     if (!nim) return NextResponse.json({ success: false, message: 'NIM diperlukan.' }, { status: 400 });
 
     const [[{ total_laporan }]] = await pool.execute(
-      'SELECT COUNT(*) as total_laporan FROM laporan WHERE nim = ?', [nim]
+      'SELECT COUNT(*) as total_laporan FROM psikolog.laporan WHERE nim = ?', [nim]
     );
     const [[{ sedang_diproses }]] = await pool.execute(
-      "SELECT COUNT(*) as sedang_diproses FROM laporan WHERE nim = ? AND status IN ('accepted', 'proses')", [nim]
+      "SELECT COUNT(*) as sedang_diproses FROM psikolog.laporan WHERE nim = ? AND status IN ('accepted', 'proses')", [nim]
     );
     const [[{ selesai }]] = await pool.execute(
-      "SELECT COUNT(*) as selesai FROM laporan WHERE nim = ? AND status = 'completed'", [nim]
+      "SELECT COUNT(*) as selesai FROM psikolog.laporan WHERE nim = ? AND status = 'completed'", [nim]
     );
     const [[{ sesi_terapi }]] = await pool.execute(
-      "SELECT COUNT(*) as sesi_terapi FROM booking WHERE nim = ? AND status = 'konfirmasi'", [nim]
+      "SELECT COUNT(*) as sesi_terapi FROM psikolog.booking WHERE nim = ? AND status = 'konfirmasi'", [nim]
     );
 
     return NextResponse.json({
